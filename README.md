@@ -211,7 +211,7 @@ And a discovery tool so the assistant can fall back to the command line for anyt
 | MCP Server | [mcp-config](#mcp-config) | Show or manage the MCP server registration for an AI client. With no options it prints ready-to-paste configuration; with --install or --uninstall it registers or removes the server at user scope (per-machine) for Claude Code or VS Code. |
 | MCP Server | [mcp-server](#mcp-server) | Start a Model Context Protocol (MCP) server over stdio that exposes the flow metrics tools to an AI assistant. The process stays alive until the MCP client disconnects. |
 | Miscellaneous | [connectiondata](#connectiondata) | Get information about a connection to Azure DevOps. |
-| Process Templates | [addrefinementprocess](#addrefinementprocess) | Creates backlog refinement process template as described at https://www.benday.com/2022/09/29/streamlining-backlog-refinement-with-azure-devops/ |
+| Process Templates | [addrefinementprocess](#addrefinementprocess) | Creates backlog refinement process template as described at https://www.benday.com/2022/09/29/streamlining-backlog-refinement-with-azure-devops/. Adds the states Needs Refinement, Ready for Sprint and To Do (in a sprint, not started). The Scrum version also replaces Committed with In Progress. If the process template already exists, adds whatever it is missing. |
 | Process Templates | [changeprocess](#changeprocess) | Change the process for a Team Project |
 | Project Administration | [createproject](#createproject) | Create team projects |
 | Project Administration | [createteam](#createteam) | Creates a new team in an Azure DevOps Team Project. |
@@ -223,7 +223,7 @@ And a discovery tool so the assistant can fall back to the command line for anyt
 | Project Administration | [listprojects](#listprojects) | List team projects |
 | Project Administration | [listteams](#listteams) | Gets list of teams in an Azure DevOps Team Project. |
 | Test Data | [createfromexcel](#createfromexcel) | Create work items using Excel script |
-| Test Data | [createfromgenerator](#createfromgenerator) | Create work items using random data generator |
+| Test Data | [createfromgenerator](#createfromgenerator) | Create work items using random data generator. Simulates sprints of backlog refinement, planning and daily work, ending with the current sprint in progress. |
 | Test Data | [createrandomtitles](#createrandomtitles) | Create fake work item titles using random data generator without creating any work items. |
 | Version Control | [analyzeallrepos](#analyzeallrepos) | Analyzes all Git repositories for build readiness without cloning. |
 | Version Control | [analyzerepo](#analyzerepo) | Analyzes a Git repository for build readiness without cloning. |
@@ -609,7 +609,7 @@ And a discovery tool so the assistant can fall back to the command line for anyt
 | config | Optional | String | Configuration name to use |
 # Process Templates
 ## <a name="addrefinementprocess"></a> addrefinementprocess
-**Creates backlog refinement process template as described at https://www.benday.com/2022/09/29/streamlining-backlog-refinement-with-azure-devops/**
+**Creates backlog refinement process template as described at https://www.benday.com/2022/09/29/streamlining-backlog-refinement-with-azure-devops/. Adds the states Needs Refinement, Ready for Sprint and To Do (in a sprint, not started). The Scrum version also replaces Committed with In Progress. If the process template already exists, adds whatever it is missing.**
 ### Arguments
 | Argument | Is Optional | Data Type | Description |
 | --- | --- | --- | --- |
@@ -718,19 +718,20 @@ And a discovery tool so the assistant can fall back to the command line for anyt
 | processname | Required | String | Process template name. Also decides whether a BacklogPriority row in the script is written to Microsoft.VSTS.Common.BacklogPriority (Scrum) or Microsoft.VSTS.Common.StackRank (Agile, CMMI, Basic) |
 | createproject | Required | Boolean | Creates the team project if it doesn't exist. Takes a value (--createproject true or --createproject false), unlike the same argument on createfromgenerator, which is a flag |
 ## <a name="createfromgenerator"></a> createfromgenerator
-**Create work items using random data generator**
+**Create work items using random data generator. Simulates sprints of backlog refinement, planning and daily work, ending with the current sprint in progress.**
 ### Arguments
 | Argument | Is Optional | Data Type | Description |
 | --- | --- | --- | --- |
 | quiet | Optional | Boolean | Quiet mode |
 | config | Optional | String | Configuration name to use |
-| skipfuturedates | Optional | Boolean | Skip script steps that occur in the future |
+| skipfuturedates | Optional | Boolean | Skip script steps that occur in the future. This is always on unless completedsprintsonly is set. |
 | numberofsprints | Required | Int32 | Number of sprints to generate |
 | teamproject | Optional | String | Name of the team project |
 | processname | Required | String | Process template name |
 | createproject | Optional | Boolean | Creates the team project if it doesn't exist |
-| teamcount | Optional | Int32 | Creates data for multiple teams. This option is only available when creating a new project. |
+| teamcount | Optional | Int32 | Creates data for multiple teams. This option is only available when creating a new project. The teams get different area setups: Team 2 owns an area that is not named after it, and Team 3 has a child area with sub-areas included. |
 | alldone | Optional | Boolean | All PBIs in a sprint makes it to done |
+| completedsprintsonly | Optional | Boolean | Every sprint ends before this week, so nothing is left in progress. By default the last sprint is the current sprint. |
 | addsessiontag | Optional | Boolean | Add a session tag to work items for debugging purposes |
 | output | Optional | String | Save generated script file to disk in this directory. Note the filename will be auto-generated. |
 | scriptonly | Optional | Boolean | Creates the excel export script. Requires an arg value for 'output' |

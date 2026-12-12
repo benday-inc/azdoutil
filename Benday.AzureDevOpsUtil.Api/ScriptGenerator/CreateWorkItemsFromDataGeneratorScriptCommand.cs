@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 
 using Benday.AzureDevOpsUtil.Api.Commands.ProcessTemplates;
 using Benday.AzureDevOpsUtil.Api.Commands.ProjectAdministration;
@@ -11,7 +11,7 @@ namespace Benday.AzureDevOpsUtil.Api.ScriptGenerator;
 [Command(
     Category = Constants.Category_TestData,
     Name = Constants.CommandName_CreateWorkItemsFromDataGenerator,
-        Description = "Create work items using random data generator")]
+        Description = "Create work items using random data generator. Simulates sprints of backlog refinement, planning and daily work, ending with the current sprint in progress.")]
 public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandBase
 {
     public CreateWorkItemsFromDataGeneratorScriptCommand(
@@ -28,7 +28,7 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
         arguments.AddBoolean(Constants.CommandArg_SkipFutureDates)
             .AsNotRequired()
             .AllowEmptyValue()
-            .WithDescription("Skip script steps that occur in the future");
+            .WithDescription("Skip script steps that occur in the future. This is always on unless completedsprintsonly is set.");
 
         arguments.AddInt32(Constants.CommandArg_SprintCount)
             .WithDescription("Number of sprints to generate")
@@ -40,11 +40,7 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
             .AsNotRequired();
 
         arguments.AddString(Constants.CommandArg_ProcessTemplateName)
-            .WithAllowedValues(
-                "Scrum", 
-                "Scrum with Backlog Refinement", 
-                "Agile", 
-                "Agile with Backlog Refinement")
+            .WithAllowedValues(ProcessTemplateCreationInfo.SupportedProcessNames)
             .WithDescription("Process template name")
             .WithDefaultValue("Scrum");
 
@@ -56,12 +52,17 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
         arguments.AddInt32(Constants.CommandArg_TeamCount)
             .AsNotRequired()
             .AllowEmptyValue()
-            .WithDescription("Creates data for multiple teams. This option is only available when creating a new project.");
+            .WithDescription("Creates data for multiple teams. This option is only available when creating a new project. The teams get different area setups: Team 2 owns an area that is not named after it, and Team 3 has a child area with sub-areas included.");
 
         arguments.AddBoolean(Constants.CommandArg_AllPbisGoToDone)
             .AsNotRequired()
             .AllowEmptyValue()
             .WithDescription("All PBIs in a sprint makes it to done");
+
+        arguments.AddBoolean(Constants.CommandArg_CompletedSprintsOnly)
+            .AsNotRequired()
+            .AllowEmptyValue()
+            .WithDescription("Every sprint ends before this week, so nothing is left in progress. By default the last sprint is the current sprint.");
 
         arguments.AddBoolean(Constants.CommandArg_AddSessionTag)
             .AsNotRequired()
@@ -101,24 +102,10 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
 
     private bool _addSessionTag = false;
 
-    private DateTime FindStartDate(List<WorkItemScriptSprint> sprints)
+    private static DateTime FindStartDate(List<WorkItemScriptSprint> sprints, bool completedSprintsOnly)
     {
-        var sprintCount = sprints.Count;
-
-        var now = DateTime.Now;
-
-        var proposedStart = now;
-
-        while (proposedStart.DayOfWeek != DayOfWeek.Monday)
-        {
-            proposedStart = proposedStart.AddDays(-1);
-        }
-
-        var startOfSprint = proposedStart.Date.AddDays(-14 * sprintCount);
-
-        return startOfSprint;
+        return SprintCalendar.FindStartDate(DateTime.Now, sprints.Count, completedSprintsOnly);
     }
-
     private string? WriteScriptToDisk(WorkItemScriptGenerator generator)
     {
         if (Arguments.HasValue(Constants.CommandArg_SaveScriptFileTo) == true)
@@ -154,80 +141,31 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
 
         _processTemplateName = Arguments.GetStringValue(Constants.CommandArg_ProcessTemplateName);
 
-        var processTemplateInfo = new ProcessTemplateCreationInfo();
+        var processTemplateInfo = ProcessTemplateCreationInfo.ForProcess(_processTemplateName);
 
-        if (_processTemplateName.Equals("Scrum", StringComparison.CurrentCultureIgnoreCase) == true)
-        {
-            processTemplateInfo.TemplateName = "Scrum";
-            processTemplateInfo.UseRefinement = false;
-            processTemplateInfo.RequirementWorkItemTypeFullName = "Product Backlog Item";
-            processTemplateInfo.RequirementWorkItemTypeAbbreviationName = "PBI";
-            processTemplateInfo.InProgressStateName = "Committed";
-            processTemplateInfo.RequirementDoneStateName = "Done";
-            processTemplateInfo.RefinementStateName = "Approved";
-            processTemplateInfo.ReadyForSprintStateName = "Approved";
-            processTemplateInfo.AcceptedOnSprintBacklogStateName = "Committed";
-        }
-        else if (_processTemplateName.Equals("Scrum with Backlog Refinement", StringComparison.CurrentCultureIgnoreCase) == true)
-        {
-            processTemplateInfo.TemplateName = "Scrum";
-            processTemplateInfo.UseRefinement = true;
-            processTemplateInfo.RequirementWorkItemTypeFullName = "Product Backlog Item";
-            processTemplateInfo.RequirementWorkItemTypeAbbreviationName = "PBI";
-            processTemplateInfo.InProgressStateName = "Committed";
-            processTemplateInfo.RequirementDoneStateName = "Done";
-            processTemplateInfo.RefinementStateName = "Needs Refinement";
-            processTemplateInfo.ReadyForSprintStateName = "Ready for Sprint";
-            processTemplateInfo.AcceptedOnSprintBacklogStateName = "Committed";
-
-        }
-        else if (_processTemplateName.Equals("Agile", StringComparison.CurrentCultureIgnoreCase) == true)
-        {
-            processTemplateInfo.TemplateName = "Agile";
-            processTemplateInfo.UseRefinement = false;
-            processTemplateInfo.RequirementWorkItemTypeFullName= "User Story";
-            processTemplateInfo.RequirementWorkItemTypeAbbreviationName = "story";
-            processTemplateInfo.InProgressStateName = "Active";
-            processTemplateInfo.RequirementDoneStateName = "Closed";
-            processTemplateInfo.RefinementStateName = "New";
-            processTemplateInfo.ReadyForSprintStateName = "New";
-            processTemplateInfo.AcceptedOnSprintBacklogStateName = "Active";
-        }
-        else if (_processTemplateName.Equals("Agile with Backlog Refinement", StringComparison.CurrentCultureIgnoreCase) == true)
-        {
-            processTemplateInfo.TemplateName = "Agile with Backlog Refinement";
-            processTemplateInfo.UseRefinement = true;
-            processTemplateInfo.RequirementWorkItemTypeFullName = "User Story";
-            processTemplateInfo.RequirementWorkItemTypeAbbreviationName = "story";
-            processTemplateInfo.InProgressStateName = "Active";
-            processTemplateInfo.RequirementDoneStateName = "Closed";
-            processTemplateInfo.RefinementStateName = "Needs Refinement";
-            processTemplateInfo.ReadyForSprintStateName = "Ready for Sprint";
-            processTemplateInfo.AcceptedOnSprintBacklogStateName = "Active";
-        }
-        else
-        {
-            throw new KnownException($"Process template '{_processTemplateName}' not supported.");
-        }
+        var completedSprintsOnly = Arguments.GetBooleanValue(Constants.CommandArg_CompletedSprintsOnly);
 
         var sprints = new List<WorkItemScriptSprint>();
 
         for (int i = 0; i < Arguments.GetInt32Value(Constants.CommandArg_SprintCount); i++)
         {
+            // Sized so the team usually finishes most of a sprint but not all
+            // of it: up to 3 x 4 hours a day against 5 items of 3 tasks each.
+            // Intake is a little above what triage approves, so the backlog
+            // grows slowly instead of piling up in New.
             sprints.Add(new WorkItemScriptSprint()
             {
                 AverageNumberOfTasksPerPbi = 3,
-                NewPbiCount = 15,
-                RefinedPbiCountMeeting1 = 5,
+                NewPbiCount = 6,
+                RefinedPbiCountMeeting1 = 6,
                 RefinedPbiCountMeeting2 = 5,
                 SprintNumber = i + 1,
-                SprintPbiCount = 4,
-                SprintPbisToDoneCount = 5,
-                DailyHoursPerTeamMember = 6,
-                TeamMemberCount = 7
+                SprintPbiCount = 5,
+                SprintPbisToDoneCount = 4,
+                DailyHoursPerTeamMember = 4,
+                TeamMemberCount = 3
             });
         }
-
         //var sprintStartDate = ((sprintNumber - 1) * 14);
         //var sprintEndDate = (sprintNumber * 14) - 1;
 
@@ -250,13 +188,22 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
         }
         else
         {
-            _startDate = FindStartDate(sprints);
+            _startDate = FindStartDate(sprints, completedSprintsOnly);
 
-            _skipFutureDates = Arguments.GetBooleanValue(Constants.CommandArg_SkipFutureDates);
+            // When the last sprint is the current one, the part of it that has
+            // not happened yet must not be written: a work item cannot be
+            // changed at a date in the future.
+            _skipFutureDates =
+                completedSprintsOnly == false ||
+                Arguments.GetBooleanValue(Constants.CommandArg_SkipFutureDates);
 
-            if (_skipFutureDates == true)
+            if (completedSprintsOnly == true)
             {
-                WriteLine("Skip future dates is true. Skipping instructions that are in the future.");
+                WriteLine("Every sprint ends before this week.");
+            }
+            else
+            {
+                WriteLine("The last sprint is the current sprint. Steps dated after now are skipped.");
             }
 
             _teamProjectName = Arguments.GetStringValue(Constants.CommandArg_TeamProjectName);
@@ -278,11 +225,11 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
 
                 PopulateActions(generator);
 
-                _skipFutureDates = Arguments.GetBooleanValue(Constants.CommandArg_SkipFutureDates);
                 _createProjectIfNotExists = Arguments.GetBooleanValue(Constants.CommandArg_CreateProjectIfNotExists);
 
                 await EnsureProjectExists();
                 await PopulateIterations(sprints, _startDate);
+                await SubscribeTeamsToSprints(_teamProjectName, new List<string?> { null });
                 await RunScript(processTemplateInfo);
 
                 if (outputPathAndFileName != null)
@@ -293,7 +240,7 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
                 WriteLine($"Done.");
             }
             else if (_createProjectIfNotExists == true && Arguments.HasValue(Constants.CommandArg_TeamCount) == true &&
-                Arguments.GetInt32Value(Constants.CommandArg_TeamCount) > 2)
+                Arguments.GetInt32Value(Constants.CommandArg_TeamCount) >= 2)
             {
                 WriteLine("Populating data for multiple teams.");
 
@@ -324,6 +271,13 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
 
         await PopulateIterations(sprints, startDate);
 
+        var teamAreas = await ConfigureTeamAreas(projectInfo.Name, teamCount);
+
+        var teamNames = new List<string?> { null };
+        teamNames.AddRange(teamAreas.Select(x => x.TeamName));
+
+        await SubscribeTeamsToSprints(projectInfo.Name, teamNames);
+
         for (var i = 0; i < teamCount; i++)
         {
             WriteLine($"Generating script for team {i + 1} of {teamCount}...");
@@ -334,9 +288,7 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
 
             generator.GenerateScript(sprints, markAllPbisAsDone);
 
-            PopulateActions(generator, $"{projectInfo.Name}\\Team {i + 1}");
-
-            _skipFutureDates = Arguments.GetBooleanValue(Constants.CommandArg_SkipFutureDates);
+            PopulateActions(generator, teamAreas[i]);
 
             await RunScript(processTemplateInfo);
 
@@ -359,20 +311,177 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
         CleanUpRowDataShortcuts(_actions);
     }
 
-    private void PopulateActions(WorkItemScriptGenerator generator, string assignToTeamName)
+    private void PopulateActions(WorkItemScriptGenerator generator, GeneratedTeamArea teamArea)
     {
         _actions = generator.Actions;
 
         CleanUpRowDataShortcuts(_actions);
 
+        // tasks go in the same area as their parent
+        var areaByWorkItemId = new Dictionary<string, string>();
+        var requirementCount = 0;
+
         foreach (var action in _actions)
         {
-            if (IsEqualCaseInsensitive(action.Definition.Operation, "Create") == true)
+            if (IsEqualCaseInsensitive(action.Definition.Operation, "Create") == false)
             {
-                WriteLine($"Assigning new PBI to team '{assignToTeamName}'.");
-                action.SetValue("System.AreaPath", assignToTeamName);
+                continue;
             }
+
+            var parentRow = action.Rows.FirstOrDefault(x => x.Refname == WorkItemScriptRefnames.Parent);
+
+            string areaPath;
+
+            if (parentRow != null && areaByWorkItemId.TryGetValue(parentRow.FieldValue, out var parentArea))
+            {
+                areaPath = parentArea;
+            }
+            else
+            {
+                areaPath = teamArea.GetAreaPathForItem(requirementCount);
+                requirementCount++;
+            }
+
+            areaByWorkItemId[action.Definition.WorkItemId] = areaPath;
+
+            action.SetValue("System.AreaPath", areaPath);
         }
+
+        WriteLine($"Assigned work items to area '{teamArea.AreaPath}'" +
+            (teamArea.ChildAreaPath == null ? "." : $" and its child area '{teamArea.ChildAreaPath}'."));
+    }
+
+    /// <summary>
+    /// Gives the generated teams area setups that differ, because real projects
+    /// do: tools that assume a team's area is named after the team, or that
+    /// ignore "include sub-areas", look fine against uniform test data.
+    ///
+    ///   Team 1  area named after the team (what team creation does)
+    ///   Team 2  area that is NOT named after the team
+    ///   Team 3  area named after the team, plus a child area, with
+    ///           "include sub-areas" turned on; a third of its items go
+    ///           in the child area
+    ///   others  same as Team 1
+    /// </summary>
+    private async Task<List<GeneratedTeamArea>> ConfigureTeamAreas(string projectName, int teamCount)
+    {
+        var plan = GeneratedTeamArea.CreatePlan(projectName, teamCount);
+
+        foreach (var teamArea in plan)
+        {
+            if (teamArea.IsDefaultSetup == true)
+            {
+                continue;
+            }
+
+            if (teamArea.AreaNeedsCreating == true)
+            {
+                await CreateArea(projectName, parentAreaName: null, teamArea.AreaName);
+            }
+
+            if (teamArea.ChildAreaName != null)
+            {
+                await CreateArea(projectName, teamArea.AreaName, teamArea.ChildAreaName);
+            }
+
+            var body = new SetTeamFieldValuesRequest
+            {
+                DefaultValue = teamArea.AreaPath,
+                Values = new()
+                {
+                    new TeamFieldValue
+                    {
+                        Value = teamArea.AreaPath,
+                        IncludeChildren = teamArea.IncludeChildren
+                    }
+                }
+            };
+
+            var url = $"{Uri.EscapeDataString(projectName)}/{Uri.EscapeDataString(teamArea.TeamName)}/_apis/work/teamsettings/teamfieldvalues?api-version=6.0";
+
+            using var client = GetHttpClientInstanceForAzureDevOps();
+
+            var request = new HttpRequestMessage(HttpMethod.Patch, url)
+            {
+                Content = new StringContent(
+                    System.Text.Json.JsonSerializer.Serialize(body),
+                    System.Text.Encoding.UTF8, "application/json")
+            };
+
+            var response = await client.SendAsync(request);
+
+            if (response.IsSuccessStatusCode == false)
+            {
+                var content = await response.Content.ReadAsStringAsync();
+
+                throw new KnownException(
+                    $"Could not set the area for team '{teamArea.TeamName}'. {response.StatusCode} - {content}");
+            }
+
+            WriteLine($"Team '{teamArea.TeamName}' uses area '{teamArea.AreaPath}'" +
+                (teamArea.IncludeChildren ? " including sub-areas." : "."));
+        }
+
+        return plan;
+    }
+
+    /// <summary>
+    /// Adds every sprint to each team's sprint list. A new project's default
+    /// team only has the six sprints the process template ships with, and a
+    /// newly created team has none; without this the teams have no current
+    /// sprint and no sprint backlogs, however many sprints the script covers.
+    /// </summary>
+    /// <param name="teamNames">Teams to update; null means the project's default team</param>
+    private async Task SubscribeTeamsToSprints(string projectName, List<string?> teamNames)
+    {
+        var project = Uri.EscapeDataString(projectName);
+
+        var iterations = await CallEndpointViaGetAndGetResult<ClassificationNodeTreeResponse>(
+            $"{project}/_apis/wit/classificationnodes/iterations?$depth=1&api-version=6.0");
+
+        var sprints = (iterations?.Children ?? new())
+            .Where(x => x.Name.StartsWith("Sprint ", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        using var client = GetHttpClientInstanceForAzureDevOps();
+
+        foreach (var teamName in teamNames)
+        {
+            var team = teamName == null ? string.Empty : $"/{Uri.EscapeDataString(teamName)}";
+
+            foreach (var sprint in sprints)
+            {
+                var response = await client.PostAsync(
+                    $"{project}{team}/_apis/work/teamsettings/iterations?api-version=6.0",
+                    new StringContent(
+                        System.Text.Json.JsonSerializer.Serialize(new SubscribeTeamToIterationRequest { Id = sprint.Identifier }),
+                        System.Text.Encoding.UTF8, "application/json"));
+
+                if (response.IsSuccessStatusCode == false)
+                {
+                    var content = await response.Content.ReadAsStringAsync();
+
+                    throw new KnownException(
+                        $"Could not add '{sprint.Name}' to team '{teamName ?? "(default team)"}'. {response.StatusCode} - {content}");
+                }
+            }
+
+            WriteLine($"Team '{teamName ?? "(default team)"}' has {sprints.Count} sprints.");
+        }
+    }
+
+    private async Task CreateArea(string projectName, string? parentAreaName, string areaName)
+    {
+        var parentSegment = string.IsNullOrEmpty(parentAreaName)
+            ? string.Empty
+            : $"/{Uri.EscapeDataString(parentAreaName)}";
+
+        var url = $"{Uri.EscapeDataString(projectName)}/_apis/wit/classificationnodes/areas{parentSegment}?api-version=6.0";
+
+        await SendPostForBodyAndGetTypedResponseSingleAttempt<CreateClassificationNodeResponse, CreateClassificationNodeRequest>(
+            url, new CreateClassificationNodeRequest { Name = areaName });
+
+        WriteLine($"Created area '{(parentAreaName == null ? areaName : $"{parentAreaName}\\{areaName}")}'.");
     }
 
     private static void CleanUpRowDataShortcuts(List<WorkItemScriptAction> rows)
@@ -394,8 +503,16 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
             return;
         }
 
+        var skippedFutureActionCount = 0;
+
         foreach (var action in _actions)
         {
+            if (_skipFutureDates == true && action.GetActionDate(_startDate) > DateTime.Now)
+            {
+                skippedFutureActionCount++;
+                continue;
+            }
+
             if (action.Skip == true)
             {
                 WriteLine($"Skipping action {action.ActionId} for excel row {action.Definition.ExcelRowId}");
@@ -418,6 +535,11 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
                 WriteLine($"Problem while running action {action.ActionId} for excel row {action.Definition.ExcelRowId}");
                 throw;
             }
+        }
+
+        if (skippedFutureActionCount > 0)
+        {
+            WriteLine($"Skipped {skippedFutureActionCount} steps dated after now.");
         }
     }
 
@@ -514,7 +636,8 @@ public class CreateWorkItemsFromDataGeneratorScriptCommand : AzureDevOpsCommandB
                         body.AddValue(GetFullRefname(row), row.FieldValue);
                     }
 
-                    if (row.FieldValue == "Done")
+                    // rules are bypassed, so the closed date is not set for us
+                    if (row.FieldValue == "Done" || row.FieldValue == "Closed")
                     {
                         body.AddValue(
                             "Microsoft.VSTS.Common.ClosedDate",

@@ -1,4 +1,4 @@
-﻿using Benday.CommandsFramework;
+using Benday.CommandsFramework;
 
 namespace Benday.AzureDevOpsUtil.Api;
 
@@ -161,6 +161,7 @@ public static class Constants
     public const string CommandArg_TitlesOnly = "titlesonly";
     public const string CommandArg_WorkItemId = "id";
     public const string CommandArg_AllPbisGoToDone = "alldone";
+    public const string CommandArg_CompletedSprintsOnly = "completedsprintsonly";
     public const string CommandArg_AddSessionTag = "addsessiontag";
     public const string ArgumentNameExportToPath = "exporttopath";
     public const string ArgumentNamePathToWitAdminExe = "witadminpath";
