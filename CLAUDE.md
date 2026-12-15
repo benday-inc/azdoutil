@@ -247,6 +247,20 @@ Reports here are **descriptive, never prescriptive**: a finding is a fact plus i
 
 TFVC API notes worth not rediscovering, verified against a live collection: use `api-version=7.0` for the TFVC endpoints (matches the rest of the repo, and is what Server 2022 supports) and `7.1` for build definitions (matches the other build calls in this tool); recursion levels are `None`/`OneLevel`/`Full`. A one-level item listing **includes the folder that was asked for**, so callers filter it out, and it **omits `isFolder`, `isBranch`, and `size` rather than sending false or null** — those properties are nullable on `TfvcItemInfo` and "not a branch" is tested as `!= true`, never `== false`. The changesets endpoint supports `searchCriteria.itemPath`/`.fromDate`/`.toDate` plus `$top`/`$skip`, returns newest first, and returns no total count; `fromDate` accepts ISO 8601 (what this tool sends) as well as the `MM-dd-yyyy` form the REST samples show. Build definition repository type for TFVC is `TfsVersionControl`; YAML pipelines cannot use TFVC, so every TFVC-connected build is classic. There is **no merge-candidates endpoint** in the TFVC REST API, and shelvesets are collection-scoped rather than project- or path-scoped.
 
+### CheckinPolicies Module
+
+The `CheckinPolicies/` directory backs `list-legacy-checkin-policies` and `clear-legacy-checkin-policies` (in `Commands/VersionControl/`). Microsoft moved TFVC check-in policies from a BinaryFormatter format to JSON, and leftovers in the old format block check-ins while being invisible in Visual Studio.
+
+Facts worth not rediscovering, read out of a decompiled `Microsoft.TeamFoundationServer.ExtendedClient` 20.283.2-preview:
+
+- Policies are **TFVC annotations** on `$/<project>`: `CheckinPolicies` holds the legacy ones and `CheckinClientPolicies` the current ones. `SetCheckinPolicies(null)` is nothing more than a `DeleteAnnotation` of the first name, so the current policies are never addressed
+- There is no REST endpoint. `CheckinPolicyClient` posts SOAP 1.2 to `{collection}/VersionControl/v1.0/Repository.asmx`, which is why this needs neither the .NET Framework library nor Windows. The parameter names are cased differently in the two operations (`annotationName` in `QueryAnnotation`, `AnnotationName` in `DeleteAnnotation`)
+- The value is base64 around a `BinaryWriter` layout that both formats share, read by `CheckinPolicyEnvelopeReader`. A legacy policy's settings are never deserialized; the raw value goes into the `--output` record because it is the only copy
+- A Git-only project answers the TFVC items call with a 200 and an empty list, not an error, so the commands check for an empty list to report "no TFVC repository"
+- Azure DevOps Services (checked 2026-12-15) refuses to **save** a legacy policy ("It's not possible to operate with deprecated policies") but accepts the **delete**, and the delete leaves `CheckinClientPolicies` alone. A legacy policy therefore cannot be set up for testing. Whether a read of an existing one is refused is unknown, so `GetLegacyPoliciesAsync` turns that fault into `IsReadRefused` and the clear still goes ahead
+- The message shapes match the service's own `?WSDL`, which a token can fetch
+- A sign-in page with a 200 status must not read as "no policies", so a response without the expected SOAP element is an error
+
 ### TfCommandLine Module
 
 The `TfCommandLine/` directory backs the `where-tf` command (in `Commands/VersionControl/`), which finds the `tf` command line client.
