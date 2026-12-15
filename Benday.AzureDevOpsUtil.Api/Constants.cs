@@ -184,6 +184,8 @@ public static class Constants
     public const string CommandName_AssessTfvcMigration = "assess-tfvc-migration";
     public const string CommandName_BranchHealth = "branchhealth";
     public const string CommandName_WhereTf = "where-tf";
+    public const string CommandName_ListLegacyCheckinPolicies = "list-legacy-checkin-policies";
+    public const string CommandName_ClearLegacyCheckinPolicies = "clear-legacy-checkin-policies";
 
     public const string ArgumentNameActivityWindowDays = "days";
 

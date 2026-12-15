@@ -154,7 +154,9 @@ The tools are all read-only:
 | Version Control | analyzerepo | Analyzes a Git repository for build readiness without cloning. |
 | Version Control | assess-tfvc-migration | Analyzes a TFVC path and reports what a conversion to Git would have to deal with. |
 | Version Control | branchhealth | Surveys the branches in a Git repository and reports how much work is in flight. |
+| Version Control | clear-legacy-checkin-policies | Removes a team project's TFVC check-in policies that are still in the obsolete storage format. Shows what would be removed unless --confirm is supplied. Afterward, add the policies again in Visual Studio using the entries not marked '(Obsolete)'. |
 | Version Control | creategitrepo | Creates a Git repository in an Azure DevOps Team Project. |
+| Version Control | list-legacy-checkin-policies | Lists a team project's TFVC check-in policies that are still in the obsolete storage format, which blocks check-ins and which Visual Studio no longer shows. |
 | Version Control | listallgitrepos | Gets list of Git repositories from all Azure DevOps Team Projects. |
 | Version Control | listgitrepos | Gets list of Git repositories from an Azure DevOps Team Project. |
 | Version Control | tfvc-to-git | Converts a Team Foundation Version Control (TFVC) folder to a Git repository. |
@@ -709,6 +711,16 @@ The tools are all read-only:
 | reponame | Optional | String | Repository name. Read from the origin remote of the current directory's git repository when it is not supplied. |
 | days | Optional | Int32 | How many days count as active. Defaults to 7. The last 30 days are always reported as well. |
 | csv | Optional | Boolean | Output one row per branch as CSV instead of a report |
+## clear-legacy-checkin-policies
+**Removes a team project's TFVC check-in policies that are still in the obsolete storage format. Shows what would be removed unless --confirm is supplied. Afterward, add the policies again in Visual Studio using the entries not marked '(Obsolete)'.**
+### Arguments
+| Argument | Is Optional | Data Type | Description |
+| --- | --- | --- | --- |
+| quiet | Optional | Boolean | Quiet mode |
+| config | Optional | String | Configuration name to use |
+| teamproject | Required | String | Team project name |
+| confirm | Optional | Boolean | Remove the policies. Without this, nothing is changed. |
+| output | Optional | String | New file to save a JSON record of the policies to before they are removed, including their settings as stored on the server |
 ## creategitrepo
 **Creates a Git repository in an Azure DevOps Team Project.**
 ### Arguments
@@ -718,6 +730,14 @@ The tools are all read-only:
 | config | Optional | String | Configuration name to use |
 | teamproject | Required | String | Team project name that contains the git repositories |
 | reponame | Required | String | Name of the new git repository |
+## list-legacy-checkin-policies
+**Lists a team project's TFVC check-in policies that are still in the obsolete storage format, which blocks check-ins and which Visual Studio no longer shows.**
+### Arguments
+| Argument | Is Optional | Data Type | Description |
+| --- | --- | --- | --- |
+| quiet | Optional | Boolean | Quiet mode |
+| config | Optional | String | Configuration name to use |
+| teamproject | Required | String | Team project name |
 ## listallgitrepos
 **Gets list of Git repositories from all Azure DevOps Team Projects.**
 ### Arguments
