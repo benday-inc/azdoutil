@@ -52,7 +52,8 @@ jobs:
     environment: nuget-deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
-      contents: write   # the release step creates a tag and a release
+      contents: write  # the release step creates a tag and a release
+      id-token: write  # required for NuGet trusted publishing (OIDC)
 
     steps:
     - name: Download artifacts
@@ -63,13 +64,15 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 10.0.x
+    # Exchange the GitHub OIDC token for a short-lived (1 hour) NuGet API key
+    - name: NuGet login (OIDC trusted publishing)
+      uses: NuGet/login@v1
+      id: nuget-login
+      with:
+        user: ${{ secrets.NUGET_USER }}
+
     - name: Push to NuGet
-      run: |
-        if [ -z "${{ secrets.NUGET_API_KEY }}" ]; then
-          echo "Error: NUGET_API_KEY secret is not set"
-          exit 1
-        fi
-        dotnet nuget push *.nupkg -k ${{ secrets.NUGET_API_KEY }} -s https://api.nuget.org/v3/index.json --skip-duplicate
+      run: dotnet nuget push *.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Create GitHub release
       # A push to main that does not change the version republishes nothing

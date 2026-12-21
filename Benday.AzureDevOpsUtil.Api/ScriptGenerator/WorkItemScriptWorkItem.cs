@@ -36,6 +36,20 @@ public class WorkItemScriptWorkItem
         }
     }
     public bool IsDone { get; set; }
+
+    /// <summary>
+    /// True once someone has worked on the item. An item can be in a sprint
+    /// without having been started.
+    /// </summary>
+    public bool IsStarted { get; set; }
+
+    /// <summary>
+    /// Day and hour of the most recent scripted action for this item. Azure
+    /// DevOps rejects a revision dated at or before the previous one, so the
+    /// generator uses these to keep every item's actions strictly in order.
+    /// </summary>
+    public int LastActionDay { get; set; } = int.MinValue;
+    public int LastActionHour { get; set; }
     public string Effort { get; set; } = "0";
     public int BacklogPriority { get; set; } = 0;
 }

@@ -41,15 +41,19 @@ A child work item representing a unit of work
 
 ### Sprint Configuration
 
-| Parameter | Typical Value | Description |
+| Parameter | Value used by `createfromgenerator` | Description |
 |-----------|---------------|-------------|
-| SprintDuration | 14 days | Two-week sprints |
-| NewPbiCount | 15 | PBIs created per sprint for future work |
-| RefinedPerMeeting | 5 | PBIs refined in each refinement meeting |
-| SprintPbiCount | 4 | PBIs committed to the sprint |
-| TasksPerPbi | 3 | Average tasks created per PBI |
-| TeamMemberCount | 7 | Number of team members |
-| DailyHoursPerMember | 6 | Available work hours per person per day |
+| SprintDuration | 14 days | Two-week sprints, starting on a Monday |
+| InitialBacklogCount | 30 | Items created two weeks before sprint 1 |
+| NewPbiCount | 6 | New items arriving during each sprint |
+| RefinedPbiCountMeeting1 | 6 | Most items taken into refinement per sprint |
+| RefinedPbiCountMeeting2 | 5 | Most items made ready per sprint |
+| SprintPbiCount | 5 | Sprint size, give or take one |
+| TasksPerPbi | 3 | Tasks created per item at planning |
+| TeamMemberCount | 3 | Number of team members |
+| DailyHoursPerMember | 4 | Most hours per person per day |
+
+The team is sized so that it usually finishes most of a sprint but not all of it, and intake is a little higher than throughput so the backlog grows slowly.
 
 ### Action
 A timestamped operation representing a change to the system
@@ -65,15 +69,28 @@ A timestamped operation representing a change to the system
 
 ## Workflow States
 
-### Simple Workflow (Scrum-style)
+### Scrum and Agile (no refinement states)
 ```
-New → Approved → Committed → Done
+Scrum:  New → Approved → Committed → Done
+Agile:  New → Active → Closed
+```
+These processes have no state for "in the sprint, not started", so sprint planning moves an item straight to the started state.
+
+### Backlog refinement processes
+```
+Scrum with Backlog Refinement:
+  New → Approved → Needs Refinement → Ready for Sprint → To Do → In Progress → Done
+
+Agile with Backlog Refinement:
+  New → Approved → Needs Refinement → Ready for Sprint → To Do → Active → Closed
 ```
 
-### Extended Workflow (with Refinement)
-```
-New → Needs Refinement → Ready for Sprint → Committed → Done
-```
+- **To Do** means the item is in a sprint but nobody has started it. It is in the *Proposed* state category on purpose, so cycle time starts when work starts and not at sprint planning.
+- The Scrum version hides stock Scrum's **Committed** and uses **In Progress** as the started state.
+- An item that is considered and rejected goes to the existing **Removed** state. Only backlog items are removed, never one that has been pulled into a sprint.
+- States only move forward. An unfinished item is never sent back to the backlog.
+
+`addrefinementprocess` creates these processes, and brings one created by an older version up to date when run again (`BacklogRefinementStatePlan`).
 
 ---
 
@@ -82,93 +99,67 @@ New → Needs Refinement → Ready for Sprint → Committed → Done
 ### Overall Process
 
 ```
+Two weeks before sprint 1:
+  Create the starting backlog, then run triage and both refinement
+  meetings twice so sprint 1 has ready items to plan with
+
 For each sprint:
-  1. Create new PBIs for the backlog (future work)
-  2. Run Refinement Meeting 1 (day 3)
-  3. Run Refinement Meeting 2 (day 10)
-  4. Sprint Planning (day 0 of sprint)
-  5. Daily work simulation (days 2-5, 8-12)
-  6. Sprint end - complete or return items to backlog
+  1. New items arrive on random weekdays
+  2. Sprint planning (day 0)
+  3. Triage (day 1)
+  4. Refinement meeting 1 (day 2)
+  5. Refinement meeting 2 (day 9)
+  6. Daily work (days 1-4 and 7-11)
+  7. Sprint end (day 11): unfinished items stay in progress and carry over
 ```
 
-### Phase 1: Backlog Population
+### Backlog order
 
-At the start of each sprint, create new PBIs to maintain a healthy backlog:
-- Generate 15 new PBIs with random titles
-- Initial state: "New"
-- These feed into refinement meetings
+Every item gets a backlog priority when it is created: creation order, nudged up or down by as much as ten places. Triage, refinement and planning all take items **from the top of the backlog**, and each step only tops up the next stage to a target size. The result is a graded backlog: ready items at the top, then items in refinement, then approved items, then new ones.
 
-**Title Generation:**
-- Combine random action words + random words + ending phrases
-- Example: "Implement user authentication module"
+| Stage | Topped up to about |
+|-------|--------------------|
+| Approved | 2 x RefinedPbiCountMeeting1 |
+| Needs Refinement | 2 x RefinedPbiCountMeeting2 |
+| Ready for Sprint | 2 x SprintPbiCount |
 
-### Phase 2: Refinement Meeting 1 (Day 3)
+### Triage (Day 1)
 
-Simulates the first backlog refinement/grooming session:
-- Select 5 random PBIs from "needs first refinement" pool
-- Update state to "Needs Refinement" or equivalent
-- Move to "ready for second refinement" pool
+The product owner approves items from the top of the New items. About every other sprint one item from New or Approved is rejected and goes to Removed. A process without an Approved state of its own skips the approving.
 
-### Phase 3: Refinement Meeting 2 (Day 10)
+### Refinement Meeting 1 (Day 2)
 
-Simulates the second refinement session:
-- Select 5 random PBIs from "needs second refinement" pool
-- Assign Fibonacci effort estimates (random: 1, 2, 3, 5, 8, 13, 21)
-- Update state to "Ready for Sprint"
-- Move to "ready for sprint planning" pool
+Takes approved items from the top of the backlog into refinement ("Needs Refinement").
 
-### Phase 4: Sprint Planning (Day 0)
+### Refinement Meeting 2 (Day 9)
 
-Commit work for the sprint:
-1. Select 4 PBIs from "Ready for Sprint" pool
-2. For each PBI:
-   - Set state to "Committed"
-   - Assign to current sprint/iteration
-   - Assign effort estimate if not already set
-   - Create child tasks (average 3 per PBI)
-3. For each Task:
-   - Generate descriptive title
-   - Set initial state to "New" or "To Do"
-   - Assign remaining work hours (random: 1, 2, 3, 4, 5, 6, 8, 12)
-   - Link to parent PBI
+Finishes refining items from the top of the backlog: assigns a Fibonacci estimate and sets the state to "Ready for Sprint". Occasionally (15%) refinement shows an item is not worth doing and it is removed instead.
 
-### Phase 5: Daily Work Simulation
+### Sprint Planning (Day 0)
 
-Simulate team work during the sprint (weekdays only):
+1. Unfinished items from the previous sprint are carried over: the item and its unfinished tasks move to the new sprint and keep their state.
+2. The rest of the sprint is filled from the top of the ready list. The sprint size is SprintPbiCount, give or take one.
+3. Each selected item:
+   - goes to "To Do" when the process has that state, otherwise straight to the started state
+   - is assigned to the sprint and given a sprint-based backlog priority, which puts it above the rest of the backlog
+   - gets its tasks, each with random remaining work (1, 2, 3, 4, 5, 6, 8, 12 hours)
 
-**Week 1:** Days 2, 3, 4, 5
-**Week 2:** Days 8, 9, 10, 11, 12
+### Daily Work
 
-**Daily Burndown Logic:**
-```
-available_hours = team_members × hours_per_member  # e.g., 7 × 6 = 42
-actual_burndown = random(0, available_hours)       # simulate variable velocity
+On each working day the team has a random number of hours, between zero and `team_members x hours_per_member`. The hours are split across the first one to three unfinished items in the sprint, so more than one item is usually in progress.
 
-for each PBI in sprint:
-    for each Task in PBI:
-        if task.remaining_work > 0:
-            hours_to_burn = min(task.remaining_work, available_hours)
-            task.remaining_work -= hours_to_burn
-            available_hours -= hours_to_burn
+- An item moves to the started state on the day one of its tasks is first worked on. An item can sit in "To Do" for days.
+- A task is marked done when its remaining work reaches zero.
+- An item is marked done when all its tasks are done.
 
-            if task.remaining_work == 0:
-                task.state = "Done"
+### Sprint End (Day 11)
 
-    if sum(task.remaining_work for task in PBI.tasks) == 0:
-        PBI.state = "Done"
-```
+- 20% chance: everything left in the sprint is finished on the last working day.
+- Otherwise: nothing changes. Unfinished items stay as they are and are carried over at the next sprint planning.
 
-**Key Behaviors:**
-- Work is burned down across tasks in order
-- Tasks are marked "Done" when remaining work reaches 0
-- PBIs are marked "Done" when all child tasks are complete
-- Random variation in daily productivity simulates real team velocity
+### Action times
 
-### Phase 6: Sprint End
-
-Handle incomplete work:
-- 25% chance: All remaining PBIs marked "Done" (successful sprint)
-- 75% chance: Incomplete PBIs return to backlog with new estimates
+Every action for a work item is stamped later than the item's previous action: the first action of a day is at 9:00 and each further action that day is an hour later. Azure DevOps rejects a revision dated at or before the previous one.
 
 ---
 
@@ -176,19 +167,30 @@ Handle incomplete work:
 
 | Day | Activities |
 |-----|------------|
-| 0 (Mon) | Sprint Planning - commit PBIs, create tasks |
-| 1 (Tue) | - |
-| 2 (Wed) | Daily work + burndown |
-| 3 (Thu) | Daily work + Refinement Meeting 1 (for future sprints) |
-| 4 (Fri) | Daily work + burndown |
+| 0 (Mon) | Sprint planning: carry over unfinished items, select new ones, create tasks |
+| 1 (Tue) | Triage + daily work |
+| 2 (Wed) | Refinement meeting 1 + daily work |
+| 3 (Thu) | Daily work |
+| 4 (Fri) | Daily work |
 | 5-6 | Weekend (no activity) |
-| 7 (Mon) | - |
-| 8 (Tue) | Daily work + burndown |
-| 9 (Wed) | Daily work + burndown |
-| 10 (Thu) | Daily work + Refinement Meeting 2 (for future sprints) |
-| 11 (Fri) | Daily work + burndown |
+| 7 (Mon) | Daily work |
+| 8 (Tue) | Daily work |
+| 9 (Wed) | Refinement meeting 2 + daily work |
+| 10 (Thu) | Daily work |
+| 11 (Fri) | Daily work, sprint end |
 | 12-13 | Weekend (no activity) |
-| 14 | Sprint ends |
+
+New items arrive on random weekdays, days 0-4 and 7-10. Nothing is dated on a weekend.
+
+---
+
+## Calendar
+
+Sprint 1 starts on a Monday chosen so that **the last sprint is the current sprint** and today falls between day 3 and day 9 of it (`SprintCalendar`). Steps dated after the moment the command runs are skipped, so the project ends the way a real one looks on any given day: some items in "To Do", some in progress, and a refined backlog behind them.
+
+`--completedsprintsonly` gives the older behavior: every sprint ends before the current week and nothing is left in flight.
+
+Every sprint is added to the sprint list of the project's default team and of each generated team. Without that the default team only has the six sprints the process ships with and a new team has none.
 
 ---
 
@@ -214,11 +216,16 @@ Combine elements from word lists:
 
 ## Multi-Team Support
 
-The generator supports creating data for multiple teams:
-- Each team gets its own backlog
-- Work items are assigned to team-specific areas/labels
-- Independent burndown per team
-- Useful for simulating organization-level views
+`--teamcount N` (new projects only) creates Team 1 to Team N. Each team gets its own simulation run and its own backlog. The teams' areas are deliberately not uniform (`GeneratedTeamArea`):
+
+| Team | Area setup |
+|------|-----------|
+| Team 1 | Area named after the team |
+| Team 2 | Area `Checkout`, which is not named after the team |
+| Team 3 | Area named after the team plus a child area `Platform`, with "include sub-areas" on. Every third item goes in the child area |
+| Team 4+ | Same as Team 1 |
+
+Tasks go in the same area as their parent.
 
 ---
 
@@ -260,22 +267,28 @@ When porting to GitHub Issues/Projects:
 ```
 Sprint:
   - duration_days: 14
-  - new_pbis_per_sprint: 15
-  - refined_per_meeting: 5
-  - committed_per_sprint: 4
-  - tasks_per_pbi: 3
+  - initial_backlog: 30
+  - new_items_per_sprint: 6
+  - refined_meeting_1: 6
+  - refined_meeting_2: 5
+  - sprint_size: 5 (+/- 1)
+  - tasks_per_item: 3
 
 Team:
-  - member_count: 7
-  - hours_per_member_per_day: 6
-  - total_daily_capacity: 42 hours
+  - member_count: 3
+  - hours_per_member_per_day: 4
+  - max_daily_capacity: 12 hours
+  - max_items_worked_per_day: 3
 
-Meetings:
-  - refinement_1_day: 3
-  - refinement_2_day: 10
-  - sprint_planning_day: 0
+Chances:
+  - triage_removal_per_sprint: 50%
+  - refinement_removal_per_sprint: 15%
+  - everything_done_at_sprint_end: 20%
 
-Work Days:
-  - week_1: [2, 3, 4, 5]
-  - week_2: [8, 9, 10, 11, 12]
+Days:
+  - sprint_planning: 0
+  - triage: 1
+  - refinement_1: 2
+  - refinement_2: 9
+  - work_days: [1, 2, 3, 4, 7, 8, 9, 10, 11]
 ```

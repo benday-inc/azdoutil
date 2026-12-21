@@ -1,4 +1,4 @@
-﻿using Benday.CommandsFramework;
+using Benday.CommandsFramework;
 
 namespace Benday.AzureDevOpsUtil.Api;
 
@@ -161,6 +161,7 @@ public static class Constants
     public const string CommandArg_TitlesOnly = "titlesonly";
     public const string CommandArg_WorkItemId = "id";
     public const string CommandArg_AllPbisGoToDone = "alldone";
+    public const string CommandArg_CompletedSprintsOnly = "completedsprintsonly";
     public const string CommandArg_AddSessionTag = "addsessiontag";
     public const string ArgumentNameExportToPath = "exporttopath";
     public const string ArgumentNamePathToWitAdminExe = "witadminpath";
@@ -183,6 +184,8 @@ public static class Constants
     public const string CommandName_AssessTfvcMigration = "assess-tfvc-migration";
     public const string CommandName_BranchHealth = "branchhealth";
     public const string CommandName_WhereTf = "where-tf";
+    public const string CommandName_ListLegacyCheckinPolicies = "list-legacy-checkin-policies";
+    public const string CommandName_ClearLegacyCheckinPolicies = "clear-legacy-checkin-policies";
 
     public const string ArgumentNameActivityWindowDays = "days";
 
