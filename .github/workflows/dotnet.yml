@@ -51,6 +51,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: nuget-deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write   # the release step creates a tag and a release
 
     steps:
     - name: Download artifacts
@@ -69,3 +71,32 @@ jobs:
         fi
         dotnet nuget push *.nupkg -k ${{ secrets.NUGET_API_KEY }} -s https://api.nuget.org/v3/index.json --skip-duplicate
 
+    - name: Create GitHub release
+      # A push to main that does not change the version republishes nothing
+      # (--skip-duplicate above), and likewise creates no release here: the
+      # release for that version already exists.
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # The version comes from the package that was just pushed, so the
+        # release can never name a version other than the one on NuGet.
+        package=$(ls *.nupkg | head -n 1)
+        version=$(echo "$package" | sed -E 's/^.*\.([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)\.nupkg$/\1/')
+
+        if [ -z "$version" ] || [ "$version" = "$package" ]; then
+          echo "Error: could not read a version from '$package'"
+          exit 1
+        fi
+
+        tag="v$version"
+
+        if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          echo "Release $tag already exists; nothing to do."
+          exit 0
+        fi
+
+        gh release create "$tag" "$package" \
+          --repo "$GITHUB_REPOSITORY" \
+          --target "$GITHUB_SHA" \
+          --title "$tag" \
+          --generate-notes
