@@ -220,6 +220,18 @@ public static class Constants
     public const string CommandName_ExportLocalGroups = "export-local-groups";
     public const string CommandName_ImportLocalGroups = "import-local-groups";
 
+    public const string CommandName_CreateAzureServiceConnection = "create-azure-service-connection";
+
+    public const string ArgumentNameServiceConnectionName = "name";
+    public const string ArgumentNameSubscriptionId = "subscription-id";
+    public const string ArgumentNameSubscriptionName = "subscription-name";
+    public const string ArgumentNameTenantId = "tenant-id";
+    public const string ArgumentNameClientId = "client-id";
+    public const string ArgumentNameServiceConnectionDescription = "description";
+    public const string ArgumentNamePipelineName = "pipeline";
+    public const string ArgumentNameIdentityName = "identity-name";
+    public const string ArgumentNameResourceGroup = "resource-group";
+
 
 
 

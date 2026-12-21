@@ -105,6 +105,7 @@ The tools are all read-only:
 | AzdoUtil Configuration | addconfig | Add or update an Azure DevOps configuration. For example, which server or account plus auth information. |
 | AzdoUtil Configuration | listconfig | List an Azure DevOps configuration. For example, which server or account plus auth information. |
 | AzdoUtil Configuration | removeconfig | Remove an Azure DevOps configuration. For example, which server or account plus auth information. |
+| Builds | create-azure-service-connection | Create an Azure Resource Manager service connection that signs in with workload identity federation (no secret) as an existing app registration or user-assigned managed identity, and optionally allow one pipeline to use it. Prints the issuer and subject Azure DevOps assigns to the connection and the Azure CLI command that adds the matching federated credential. If the connection already exists, it is reused. This command does not call Azure. |
 | Builds | exportagentcapabilities | Script out the user-defined capabilities of the build agents to a JSON file so they can be reapplied to a new server with importagentcapabilities. Only agents that have custom capabilities are written. |
 | Builds | exportbuilddef | Export build definition |
 | Builds | exportreleasedef | Export release definition |
@@ -201,6 +202,23 @@ The tools are all read-only:
 | --- | --- | --- | --- |
 | config | Required | String | Name of the configuration |
 # Builds
+## create-azure-service-connection
+**Create an Azure Resource Manager service connection that signs in with workload identity federation (no secret) as an existing app registration or user-assigned managed identity, and optionally allow one pipeline to use it. Prints the issuer and subject Azure DevOps assigns to the connection and the Azure CLI command that adds the matching federated credential. If the connection already exists, it is reused. This command does not call Azure.**
+### Arguments
+| Argument | Is Optional | Data Type | Description |
+| --- | --- | --- | --- |
+| quiet | Optional | Boolean | Quiet mode |
+| config | Optional | String | Configuration name to use |
+| teamproject | Required | String | Team project that gets the service connection |
+| name | Required | String | Name of the service connection |
+| subscription-id | Required | String | Azure subscription id |
+| subscription-name | Required | String | Azure subscription name |
+| tenant-id | Required | String | Microsoft Entra tenant id |
+| client-id | Required | String | Client (application) id of the existing app registration or user-assigned managed identity the connection signs in as |
+| description | Optional | String | Description of the service connection |
+| pipeline | Optional | String | Pipeline to allow to use the connection. Without this, the first run that uses the connection stops and asks for permission |
+| identity-name | Optional | String | Managed identity name. Only used to fill in the Azure CLI command that is printed |
+| resource-group | Optional | String | Managed identity's resource group. Only used to fill in the Azure CLI command that is printed |
 ## exportagentcapabilities
 **Script out the user-defined capabilities of the build agents to a JSON file so they can be reapplied to a new server with importagentcapabilities. Only agents that have custom capabilities are written.**
 ### Arguments
